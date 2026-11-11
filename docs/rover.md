@@ -25,11 +25,14 @@ Copy your PFX file that Lifelabs provides you to `volumes/secrets/`.
 
 To extract the contents of the PFX file (ie. 'clinic-lifelabs.pfx') with the password supplied by Lifelabs.
 
-   ```
-    cd /opt/gofetchrover/bin
-    ./setup.sh
-    (Enter password for PFX file)
-    ```
+```bash
+cd /opt/gofetchrover/bin
+./setup.sh clinic-lifelabs.pfx '<pfx-password>'
+```
+
+Setup skips timezone configuration and automatically extracts the PFX without adding a timestamp to the output filenames. The PFX filename and password are positional arguments; the password may be exposed in shell history or process listings, so use a secure execution mechanism when automating this command.
+
+To extract without running the full setup, call `./extract-pfx.sh <pfx-filename> <pfx-password>` from the `bin` directory.
 
 ### Edit Rover configuration file
 

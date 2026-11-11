@@ -2,19 +2,26 @@
 # Setup script for GoFetchRover
 # Version 2025.06.21
 
-# Note: This script should be run in ../bin directory for autodetect base directory to be correct
-
 echo "------------------------"
 echo "PFX Extraction Script"
 echo "------------------------"
 
-cd ..
-export GOFETCHROVER=$(pwd)
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+export GOFETCHROVER="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+if [[ "$#" -ne 2 ]]; then
+  echo "Usage: $0 <pfx-filename> <pfx-password>" >&2
+  echo "The PFX file must be in $GOFETCHROVER/volumes/secrets." >&2
+  exit 2
+fi
+
+PFX_NAME="$1"
+PFX_PASSWORD="$2"
 
 echo ""
 echo ""
 echo " Directory listing for: $GOFETCHROVER/volumes/secrets/"
-ls -la $GOFETCHROVER/volumes/secrets/
+ls -la "$GOFETCHROVER/volumes/secrets/"
 echo ""
 echo ""
 
@@ -24,19 +31,7 @@ DEFAULT_PFX_DIR="$GOFETCHROVER/volumes/secrets"
 echo "client_key.pem, client_certificate.pem and root_certificate.pem will be saved to $GOFETCHROVER/volumes/secrets"
 echo ""
 
-read -p "Do you want to append a timestamp to the file names? (y/n) if no, files will be overwritten if they already exist: " answer
-answer=$(echo "$answer" | tr '[:upper:]' '[:lower:]')
-
 filename=""
-
-if [[ "$answer" == "y" || "$answer" == "yes" ]]; then
-    timestamp=$(date +"%Y%m%d-%H%M%S")
-    filename="_${timestamp}"
-fi
-
-# Prompt for just the filename
-read -p "Enter the name of your .pfx file (e.g. yourfile.pfx, path not required $GOFETCHROVER/volumes/secrets will be used): " PFX_NAME
-echo ""
 
 # Append to full path
 PFX_FILE="$DEFAULT_PFX_DIR/$PFX_NAME"
@@ -47,21 +42,26 @@ if [ ! -f "$PFX_FILE" ]; then
   exit 1
 fi
 
-# Prompt once for password (no echo)
-read -s -p "Enter PFX file password: " PFX_PASSWORD
-echo ""
-
 # Extract the private key (unencrypted with -nodes)
 echo "Extracting private key to client_key.pem..."
-openssl pkcs12 -in "$PFX_FILE" -nocerts -nodes -passin pass:"$PFX_PASSWORD" -out $GOFETCHROVER/volumes/secrets/client_key$filename.pem
+if ! PFX_PASSWORD="$PFX_PASSWORD" openssl pkcs12 -in "$PFX_FILE" -nocerts -nodes -passin env:PFX_PASSWORD -out "$GOFETCHROVER/volumes/secrets/client_key$filename.pem"; then
+  echo "Failed to extract the private key." >&2
+  exit 1
+fi
 
 # Extract the client certificate
 echo "Extracting client certificate to client_certificate.pem..."
-openssl pkcs12 -in "$PFX_FILE" -clcerts -nokeys -passin pass:"$PFX_PASSWORD" -out $GOFETCHROVER/volumes/secrets/client_certificate$filename.pem
+if ! PFX_PASSWORD="$PFX_PASSWORD" openssl pkcs12 -in "$PFX_FILE" -clcerts -nokeys -passin env:PFX_PASSWORD -out "$GOFETCHROVER/volumes/secrets/client_certificate$filename.pem"; then
+  echo "Failed to extract the client certificate." >&2
+  exit 1
+fi
 
 # Extract the root/CA certificate(s)
 echo "Extracting CA certificate(s) to root_certificate.pem..."
-openssl pkcs12 -in "$PFX_FILE" -cacerts -nokeys -passin pass:"$PFX_PASSWORD" -out $GOFETCHROVER/volumes/secrets/root_certificate$filename.pem
+if ! PFX_PASSWORD="$PFX_PASSWORD" openssl pkcs12 -in "$PFX_FILE" -cacerts -nokeys -passin env:PFX_PASSWORD -out "$GOFETCHROVER/volumes/secrets/root_certificate$filename.pem"; then
+  echo "Failed to extract the CA certificate(s)." >&2
+  exit 1
+fi
 
 echo ""
 echo "Extraction complete. Files saved in:"

@@ -2,13 +2,20 @@
 # Setup script for GoFetchRover
 # Version 2025.06.21
 
-# Note: This script should be run in ../bin directory for autodetect base directory to be correct
-
-
 # Autodetect base directory for GoFetchRover
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+export GOFETCHROVER="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-cd ..
-export GOFETCHROVER=$(pwd)
+if [[ "$#" -ne 2 ]]; then
+  echo "Usage: $0 <pfx-filename> <pfx-password>" >&2
+  echo "The PFX file must be in $GOFETCHROVER/volumes/secrets." >&2
+  exit 2
+fi
+
+if [[ ! -f "$GOFETCHROVER/volumes/secrets/$1" ]]; then
+  echo "PFX file not found: $GOFETCHROVER/volumes/secrets/$1" >&2
+  exit 1
+fi
 
 echo ""
 echo "GOFETCHROVER is set to: $GOFETCHROVER"
@@ -33,16 +40,9 @@ mkdir -p "$GOFETCHROVER/volumes/medhealth/files"
 echo "Created directories."
 echo ""
 
-# Update timezoneMore actions
-echo "Update your correct timezone to synchronize logs..."
+# Timezone configuration default: no changes.
+echo "Skipping timezone configuration."
 echo ""
-
-read -p "Do you want to configure your timezone now? (y/n): " answer
-answer=$(echo "$answer" | tr '[:upper:]' '[:lower:]')
-
-if [[ "$answer" == "y" || "$answer" == "yes" ]]; then
-    /usr/bin/tzselect
-fi
 
 # Backup with datestamp previous JSON config
 echo "Backing up existing JSON config files..."
@@ -61,10 +61,4 @@ cp "$GOFETCHROVER/volumes/alphalab/alphalab_config.json.example" "$GOFETCHROVER/
 cp "$GOFETCHROVER/volumes/medhealth/medhealth_config.json.example" "$GOFETCHROVER/volumes/medhealth/medhealth_config.json"
 echo ""
 
-read -p "Do you want to extract the PFX file? (y/n): " answer
-answer=$(echo "$answer" | tr '[:upper:]' '[:lower:]')
-
-if [[ "$answer" == "y" || "$answer" == "yes" ]]; then
-  cd bin/
-  ./extract-pfx.sh
-fi
+"$SCRIPT_DIR/extract-pfx.sh" "$@"
